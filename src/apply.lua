@@ -4,6 +4,7 @@ for _,id in ipairs(ids) do
     if j.cible>j.base.o then prog=prog+1 elseif j.cible<j.base.o then reg=reg+1 end
 end
 local resume=string.format("%d joueurs à modifier, %d champs.\nOVR sur la saison  +%d / -%d joueurs\nCorrection de FC  +%d / -%d joueurs\nPOT  +%d / -%d joueurs\n%d références sportives, %d fiches exclues.",#edits,total,prog,reg,hausses,baisses,hpot,bpot,#refs,exclus)
+resume=resume..string.format("\nSeuils de promotion  E %.1f · D %.1f · C %.1f · B %.1f",seuilEff.E,seuilEff.D,seuilEff.C,seuilEff.B)
 local function nom(id)
     local ok,s=pcall(GetPlayerName,id)
     if not ok or type(s)~="string" then return '""' end
@@ -27,7 +28,7 @@ local function export(avecNom)
 end
 -- La seconde exécution recalcule le plan. Aucun champ n'est lu depuis le CSV.
 local apres=etat(true)
-local projet=table.concat({"FCD1",uid,BRANCHE,date,empreinte(avant),empreinte(apres),empreinte(export(false)),total},"|")
+local projet=table.concat({versionEtat,uid,BRANCHE,date,empreinte(avant),empreinte(apres),empreinte(export(false)),total},"|")
 if not APPLIQUER then
     sauver(rapport,export(true))
     sauver(plan,projet)

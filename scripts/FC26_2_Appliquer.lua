@@ -1,4 +1,4 @@
--- FC 26 · Carrière Manager masculine hors ligne · v1.0 · 2/2 APPLICATION ANNUELLE
+-- FC 26 · Carrière Manager masculine hors ligne · v1.1 · 2/2 APPLICATION ANNUELLE
 local APPLIQUER=true
 -- Lancer le 1 au début de la carrière puis sauvegarder. Jouer normalement.
 -- Après le dernier match en mai ou juin, avant la remise à zéro, sauvegarder
@@ -187,8 +187,9 @@ local function empreinte(s)
     for i=1,#s do a=(a+s:byte(i))%65521;b=(b+a)%65521 end
     return string.format("%04x%04x",b,a)
 end
+local versionEtat="FCD1.1"
 local function etat(apres)
-    local t={table.concat({"FCD1",uid,BRANCHE,an,date,#ids},",")}
+    local t={table.concat({versionEtat,uid,BRANCHE,an,date,#ids},",")}
     for _,id in ipairs(ids) do
         local j=joueurs[id]
         local a={id,j.nais,j.pos,apres and j.cible or j.o,apres and j.pfinal or j.pot,j.mod}
@@ -204,9 +205,12 @@ local function historique(path,annee)
     local txt,check=charger(path):match("^(.+\n)FIN (%x+)\n$")
     assert(txt and empreinte(txt)==check,"État altéré ou incomplet "..path)
     local data,compte,nb,jour={},0,nil,nil
+    local ancienFormat
     for l in txt:gmatch("[^\n]+") do
         if not nb then
-            local a,b,y,dt,n=l:match("^FCD1,([^,]+),([^,]+),(%d+),(%d+),(%d+)$")
+            local version,a,b,y,dt,n=l:match("^([^,]+),([^,]+),([^,]+),(%d+),(%d+),(%d+)$")
+            ancienFormat=version=="FCD1"
+            assert(ancienFormat or version==versionEtat,"Version de relevé inconnue.")
             assert(a==uid and b==BRANCHE and tonumber(y)==annee and dt<=date,"Mauvaise carrière, date ou saison.")
             nb=tonumber(n);jour=dt
         else
@@ -216,6 +220,8 @@ local function historique(path,annee)
             local p={nais=a[2],pos=a[3],o=a[4],pot=a[5],mod=a[6],x={}}
             for i,k in ipairs(champs) do p.x[k]=a[6+i] end
             for i,k in ipairs(series) do p[k]=a[6+#champs+i] end
+            -- La v1.0 comptait les poussées à 81 sans vérifier la performance.
+            if ancienFormat and p.o==81 then p.relais=0 end
             data[a[1]]=p;compte=compte+1
         end
     end
@@ -469,15 +475,34 @@ local perte={F=-1,E=30,D=45,C=60,B=75}
 local interne={F=70,E=65,D=72,C=80,B=87}
 local duree={F=25,E=50,D=50,C=50,B=75}
 local function rang(y) return y>=92 and "A" or y>=89 and "B" or y>=86 and "C" or y>=82 and "D" or y>=76 and "E" or "F" end
+-- Cibles de calibration pour une base de 19 343 joueurs. Les quotas restent indépendants.
+local cibles={D=210,C=47,B=16}
+local arrivee={E="D",D="C",C="B"}
+local assouplissement={E=6,D=6,C=5}
+local seuilEff={F=seuil.F,B=seuil.B}
+local function calculerSeuils()
+    local n={}
+    for _,id in ipairs(ids) do
+        local r=rang(joueurs[id].y)
+        n[r]=(n[r] or 0)+1
+    end
+    local echelle=#ids/19343
+    for r,dest in pairs(arrivee) do
+        local cible=cibles[dest]*echelle
+        local manque=clip((cible-(n[dest] or 0))/cible,0,.5)/.5
+        seuilEff[r]=seuil[r]-assouplissement[r]*manque
+    end
+end
 local function souhait(j)
     local y,o=j.y,j.o
     local r=rang(y)
     local f,h=bas[r],haut[r]
     j.prio=j.score or 0
     j.signal="PAUSE"
-    if j.ignore then j.signal=j.ignore;return j.o end
+    if j.ignore then j.relais=0;j.signal=j.ignore;return j.o end
     if j.nouveau or j.anomalie or j.transfert or (j.n>=5 and not j.score) then
         j.signal=j.nouveau and "NOUVEAU_OU_RECONVERSION" or (j.transfert and "PLUSIEURS_CLUBS" or "DONNEES_INCOMPLETES")
+        j.relais=0
         j.signalPot="PAUSE"
         return clip(o,f,h)
     end
@@ -493,9 +518,9 @@ local function souhait(j)
             j.star=bon and j.star+1 or 0
         end
     else
-        bon=s>=seuil[r] and (complet or (j.n>=10 and r~="B"))
+        bon=s>=seuilEff[r] and (complet or (j.n>=10 and r~="B"))
         mauvais=complet and s<=perte[r]
-        gris=complet and r~="F" and ((s<seuil[r] and s>=seuil[r]-2) or (s>perte[r] and s<=perte[r]+2))
+        gris=complet and r~="F" and ((s<seuilEff[r] and s>=seuilEff[r]-2) or (s>perte[r] and s<=perte[r]+2))
     end
     if bon then
         j.signal=complet and "HAUTE" or "HAUTE_PARTIELLE";j.down=0
@@ -530,7 +555,11 @@ local function souhait(j)
         end
         x=math.min(o,y+gain)
     end
+    -- À 81, une saison de 5 à 24 matchs doit dépasser le seuil bas de E.
+    -- Une poussée invalide interrompt le relais, sans infliger de saison basse.
+    local direct=r=="F" or j.n<5
     local candidat=not complet and (r=="F" or r=="E") and y==h and o>y
+        and (direct or s>perte.E)
     j.relais=candidat and math.min(9,j.relais+1) or 0
     local vieux=j.age>=32 and j.n<5 and r~="F" and (y==f or r=="A") and o<y
     j.declin=vieux and j.declin+1 or 0
@@ -544,13 +573,14 @@ local function souhait(j)
         if r=="B" then return 92 end
         return clip(x,h+(s>=99 and complet and 2 or 1),h+3)
     end
-    if candidat and (r=="F" or j.relais>=2) then
+    if candidat and (direct or j.relais>=2) then
         j.signal="RELAIS_FC"
         j.prio=clip(j.base.pot-y,0,25)+.1*math.min(9,j.attente)+.05*s
         return h+1
     end
     return clip(x,f,h)
 end
+calculerSeuils()
 for _,id in ipairs(ids) do
     local j=joueurs[id]
     j.cible=souhait(j)
@@ -660,6 +690,7 @@ for _,id in ipairs(ids) do
     if j.cible>j.base.o then prog=prog+1 elseif j.cible<j.base.o then reg=reg+1 end
 end
 local resume=string.format("%d joueurs à modifier, %d champs.\nOVR sur la saison  +%d / -%d joueurs\nCorrection de FC  +%d / -%d joueurs\nPOT  +%d / -%d joueurs\n%d références sportives, %d fiches exclues.",#edits,total,prog,reg,hausses,baisses,hpot,bpot,#refs,exclus)
+resume=resume..string.format("\nSeuils de promotion  E %.1f · D %.1f · C %.1f · B %.1f",seuilEff.E,seuilEff.D,seuilEff.C,seuilEff.B)
 local function nom(id)
     local ok,s=pcall(GetPlayerName,id)
     if not ok or type(s)~="string" then return '""' end
@@ -683,7 +714,7 @@ local function export(avecNom)
 end
 -- La seconde exécution recalcule le plan. Aucun champ n'est lu depuis le CSV.
 local apres=etat(true)
-local projet=table.concat({"FCD1",uid,BRANCHE,date,empreinte(avant),empreinte(apres),empreinte(export(false)),total},"|")
+local projet=table.concat({versionEtat,uid,BRANCHE,date,empreinte(avant),empreinte(apres),empreinte(export(false)),total},"|")
 if not APPLIQUER then
     sauver(rapport,export(true))
     sauver(plan,projet)

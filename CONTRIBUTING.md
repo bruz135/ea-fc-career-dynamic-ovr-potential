@@ -22,11 +22,12 @@ Edit the relevant Lua source in `src/`. Both files in `scripts/` are generated. 
 python tools/build.py
 python tools/build.py --check
 lua5.4 tests/smoke.lua
+lua5.4 tests/promotions.lua
 git diff --check
 git status --short
 ```
 
-The smoke test uses a fictional goalkeeper population and an in-memory file system. It exercises ten annual reviews, promotion and relegation, attribute consistency, potential changes, the 95 ceiling, stale previews, a failed write and repeated application. It does not establish in-game compatibility or predict a real league's long-term distribution.
+The promotion tests cover threshold interpolation, native pushes, exact score boundaries and a full tier. The smoke test covers v1.0 migration and uses a fictional goalkeeper population and an in-memory file system. It exercises ten annual reviews, promotion and relegation, attribute consistency, potential changes, the 95 ceiling, stale previews, a failed write and repeated application. It does not establish in-game compatibility or predict a real league's long-term distribution.
 
 Stage only the files you reviewed. For example, after changing the ratings model, create and publish a checkpoint as follows.
 
