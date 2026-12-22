@@ -4,7 +4,7 @@ local date = {year=2026, month=7, day=1}
 local writes, plans, failAt, last = 0, 0, nil, ""
 local gk = {reactions=11, gkdiving=21, gkhandling=21, gkkicking=5, gkpositioning=21, gkreflexes=21}
 for i=1,121 do
-    local level = ({91,86,75})[i] or (64+i%12)
+    local level = ({91,86,75})[i] or (i<=9 and 81 or 64+i%12)
     local team = 100+math.floor((i-1)/12)
     local grade = ({99,35,95})[i] or (60+i%10)
     local p = {playerid=i, birthdate=154674, gender=i==121 and 1 or 0,
@@ -65,16 +65,52 @@ local function run(number,expected)
     assert(loadfile(path,"t",env))()
     assert(last:find(expected,1,true),last)
 end
+-- The v1.0 history shares the same columns and checksum with a different header.
+local function asLegacy(path)
+    local txt=assert(files[path]:match("^(.+\n)FIN %x+\n$"))
+    txt=txt:gsub("^FCD1%.1,","FCD1,")
+    local a,b=1,0
+    for i=1,#txt do
+        a=(a+txt:byte(i))%65521
+        b=(b+a)%65521
+    end
+    files[path]=txt..string.format("FIN %04x%04x\n",b,a)
+end
+local function pathFor(suffix)
+    for path in pairs(files) do
+        if path:sub(-#suffix)==suffix then return path end
+    end
+    error("Missing file "..suffix)
+end
 run(1,"Initialisation")
+asLegacy(pathFor("_depart.txt"))
 run(2,"réservé au bilan")
 assert(writes==0)
 date.month=6
 for season=1,10 do
     date.year=2026+season
+    -- Native gains at the E ceiling, including two short seasons and a low score.
+    for i,n in ipairs({0,4,5,24,24,25}) do
+        local p=players[i+3]
+        local st=stats[i+3]
+        st.app=n
+        st.avg=n*(i==5 and 35 or 85)
+        p.initial=82
+        p.overallrating=82
+        p.potential=85
+        for k in pairs(gk) do p[k]=82 end
+    end
     local before=writes
     run(1,"Aperçu")
     assert(before==writes,"Preview changed a player")
     if season==1 then
+        assert(last:find("Seuils de promotion",1,true))
+        local plan=pathFor("_plan.txt")
+        local current=files[plan]
+        files[plan]=current:gsub("^FCD1%.1|","FCD1|")
+        run(2,"périmé")
+        assert(writes==before)
+        files[plan]=current
         date.day=2
         run(2,"périmé")
         assert(writes==before)
@@ -100,6 +136,18 @@ for season=1,10 do
     if season==1 then
         assert(players[3].overallrating==76 and players[2].overallrating==86)
         assert(players[3].potential>players[3].initial+3)
+    end
+    if season==1 then
+        assert(players[4].overallrating==82 and players[5].overallrating==82)
+        for i=6,9 do assert(players[i].overallrating==81) end
+        -- A v1.0 relay cannot prove the former score. Sports streaks must survive.
+        asLegacy(pathFor("2027_final.txt"))
+    elseif season==2 then
+        assert(players[6].overallrating==81 and players[7].overallrating==81)
+        assert(players[8].overallrating==81 and players[9].overallrating==82)
+    elseif season==3 then
+        assert(players[6].overallrating==82 and players[7].overallrating==82)
+        assert(players[8].overallrating==81)
     end
     if season==2 then assert(players[2].overallrating==85 and players[2].potential<89) end
     local target=({91,91,92,92,93,93,94,94,95,95})[season]

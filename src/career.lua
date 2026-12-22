@@ -185,8 +185,9 @@ local function empreinte(s)
     for i=1,#s do a=(a+s:byte(i))%65521;b=(b+a)%65521 end
     return string.format("%04x%04x",b,a)
 end
+local versionEtat="FCD1.1"
 local function etat(apres)
-    local t={table.concat({"FCD1",uid,BRANCHE,an,date,#ids},",")}
+    local t={table.concat({versionEtat,uid,BRANCHE,an,date,#ids},",")}
     for _,id in ipairs(ids) do
         local j=joueurs[id]
         local a={id,j.nais,j.pos,apres and j.cible or j.o,apres and j.pfinal or j.pot,j.mod}
@@ -202,9 +203,12 @@ local function historique(path,annee)
     local txt,check=charger(path):match("^(.+\n)FIN (%x+)\n$")
     assert(txt and empreinte(txt)==check,"État altéré ou incomplet "..path)
     local data,compte,nb,jour={},0,nil,nil
+    local ancienFormat
     for l in txt:gmatch("[^\n]+") do
         if not nb then
-            local a,b,y,dt,n=l:match("^FCD1,([^,]+),([^,]+),(%d+),(%d+),(%d+)$")
+            local version,a,b,y,dt,n=l:match("^([^,]+),([^,]+),([^,]+),(%d+),(%d+),(%d+)$")
+            ancienFormat=version=="FCD1"
+            assert(ancienFormat or version==versionEtat,"Version de relevé inconnue.")
             assert(a==uid and b==BRANCHE and tonumber(y)==annee and dt<=date,"Mauvaise carrière, date ou saison.")
             nb=tonumber(n);jour=dt
         else
@@ -214,6 +218,8 @@ local function historique(path,annee)
             local p={nais=a[2],pos=a[3],o=a[4],pot=a[5],mod=a[6],x={}}
             for i,k in ipairs(champs) do p.x[k]=a[6+i] end
             for i,k in ipairs(series) do p[k]=a[6+#champs+i] end
+            -- La v1.0 comptait les poussées à 81 sans vérifier la performance.
+            if ancienFormat and p.o==81 then p.relais=0 end
             data[a[1]]=p;compte=compte+1
         end
     end

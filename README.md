@@ -1,12 +1,14 @@
 # EA FC Career Mode · Dynamic OVR & Potential
 
-**FC 26 · PC · Offline Manager Career · Experimental**
+**FC 26 · v1.1 · PC · Offline Manager Career · Experimental**
 
 How does an 89-rated player earn a 92? In this project, he has to sustain elite performances for three full seasons and earn an available place in the top tier. One exceptional season can still improve individual attributes or unlock more potential.
 
 Two Lua scripts for [FC 26 Live Editor](https://github.com/xAranaktu/FC-26-Live-Editor) review the men's player database once per season. The model compares career performance with players in the same position, accounts for team strength and adjusts the growth already applied by the game.
 
 [Guide en français](docs/FR.md) · [Progression rules](docs/RULES.md) · [Contributing](CONTRIBUTING.md)
+
+**New in v1.1** — Promotion thresholds for E, D and C ease when the next tier is underpopulated. The B → A threshold stays at 97. A player starting at 81 with limited match coverage can reach 82 under the [native growth rules](docs/RULES.md#native-growth-at-75-and-81).
 
 ## Run it
 
@@ -18,6 +20,8 @@ Two Lua scripts for [FC 26 Live Editor](https://github.com/xAranaktu/FC-26-Live-
 4. If the preview looks right, run **2** on the same in-game date, without advancing time or changing the squad. Save in a new slot, reload and run **1** again on the same date to check for differences.
 
 Keep the matching `FCD1_*` files with your career. Look on the Windows desktop or in the directory shown by the script. If a write fails, abandon the unsaved session and reload the backup. A manual save is the recovery point.
+
+**Upgrading from v1.0?** Back up the career and its `FCD1_*` files together. Replace both scripts, keep your `BRANCHE` and `DOSSIER` settings and generate a fresh preview. See [history compatibility](docs/RULES.md#history-compatibility) before switching back.
 
 ## Project status
 
@@ -33,6 +37,6 @@ The [coach experiment](https://github.com/bruz135/ea-fc-career-dynamic-ovr-poten
 
 ## Development and AI disclosure
 
-The project owner designed the progression rules and supplied the career observations. **OpenAI ChatGPT and Codex assisted with analysis, Lua implementation, testing and documentation.** Simulation results are evidence about the model. Only a real career can confirm game behavior.
+The project owner designed the progression rules and supplied the career observations. **OpenAI ChatGPT and Codex assisted with analysis, Lua implementation, testing and documentation.** Version 1.1 adapts two proposals from Claude. Simulation results are evidence about the model. Only a real career can confirm game behavior.
 
 For a new edition of EA FC, start with the [porting checklist](docs/RULES.md#porting-to-a-later-edition). Contributors and coding agents can follow [AGENTS.md](AGENTS.md). This is an unofficial fan project. No license has been selected.

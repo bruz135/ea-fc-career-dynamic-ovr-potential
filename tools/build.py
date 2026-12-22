@@ -16,7 +16,7 @@ def build(check=False):
     errors = []
     for name, enabled, label in TARGETS:
         path = ROOT / "scripts" / name
-        banner = f"-- FC 26 · Carrière Manager masculine hors ligne · v1.0 · {label}\n"
+        banner = f"-- FC 26 · Carrière Manager masculine hors ligne · v1.1 · {label}\n"
         content = (banner + f"local APPLIQUER={enabled}\n" + body).encode("utf-8")
         if check:
             if not path.exists() or path.read_bytes() != content:
